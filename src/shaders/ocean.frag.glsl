@@ -45,13 +45,16 @@ float vnoise(vec2 p) {
 }
 float fbm(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 17.1; a *= 0.5; } return s; }
 
+// pow(x, 2.0) with x < 0 is NaN on Apple GPUs (Metal), while desktop drivers fold it to x*x: square by hand
+float sqf(float x) { return x * x; }
+
 // ---------------------------------------------------------------- surface height
 float seaOctave(vec2 uv, float choppy) {
   uv += vnoise(uv);
   vec2 wv = 1.0 - abs(sin(uv));
   vec2 swv = abs(cos(uv));
   wv = mix(wv, swv, wv);
-  return pow(1.0 - pow(wv.x * wv.y, 0.65), choppy);
+  return pow(max(1.0 - pow(clamp(wv.x * wv.y, 0.0, 1.0), 0.65), 0.0), choppy);
 }
 const mat2 OCT = mat2(1.6, 1.2, -1.2, 1.6);
 float waves(vec2 p, int oct) {
@@ -78,8 +81,8 @@ float wake(vec2 p, out float foam) {
   float s = behind * uSwimB.y;                              // arc length behind her
   float y = r - uSwimB.y;
   float spread = 0.0045 + s * 0.354;
-  float ridge = exp(-pow((abs(y) - s * 0.354) / (0.0025 + s * 0.02), 2.0)) * exp(-s * 6.0);
-  float core = exp(-pow(y / (0.004 + s * 0.12), 2.0)) * exp(-s * 9.0);
+  float ridge = exp(-sqf((abs(y) - s * 0.354) / (0.0025 + s * 0.02))) * exp(-s * 6.0);
+  float core = exp(-sqf(y / (0.004 + s * 0.12))) * exp(-s * 9.0);
   foam = core * (0.6 + 0.4 * vnoise(p * 900.0 + uTime * 3.0)) * smoothstep(0.0, 0.01, s) + ridge * 0.35;
   foam *= uSwimB.w;
   return (ridge * 0.6 + core * 0.4 * sin(s * 420.0 - uTime * 9.0)) * 0.0011 * uSwimB.w * step(spread, 0.3);
@@ -112,7 +115,7 @@ float rainDrops(vec2 p) {
       float t0 = fract(uTime * (0.55 + o.x * 0.5) + o.y);
       float d = length(q - c - o);
       float rf = t0 * 1.6;
-      h += exp(-pow((d - rf) * 7.0, 2.0)) * (1.0 - t0) * sin((d - rf) * 30.0);
+      h += exp(-sqf((d - rf) * 7.0)) * (1.0 - t0) * sin((d - rf) * 30.0);
     }
   }
   return h * 0.00022 * uRain;
@@ -134,8 +137,8 @@ float Hfull(vec2 p, out float foamOut) {
   float h = H(p, 4) + wake(p, fw) + ripples(p, fr) + rainDrops(p);
   // bow wave around her body
   float db = distSeg(p, uSwimA.xy, uSwimA.zw);
-  h += 0.0007 * exp(-pow((db - 0.0095) / 0.0025, 2.0)) * uSwimB.w;
-  foamOut = fw + fr + exp(-pow((db - 0.0095) / 0.0018, 2.0)) * 0.3 * uSwimB.w + 0.6 * uSwimB.z * exp(-dot(p - uSwimA.zw, p - uSwimA.zw) / 0.00003);
+  h += 0.0007 * exp(-sqf((db - 0.0095) / 0.0025)) * uSwimB.w;
+  foamOut = fw + fr + exp(-sqf((db - 0.0095) / 0.0018)) * 0.3 * uSwimB.w + 0.6 * uSwimB.z * exp(-dot(p - uSwimA.zw, p - uSwimA.zw) / 0.00003);
   return h;
 }
 
@@ -151,7 +154,7 @@ float caustic(vec2 p, float t) {
     c += 1.0 / length(vec2(q.x / (sin(i.x + tt) / inten), q.y / (cos(i.y + tt) / inten)));
   }
   c /= 4.0;
-  c = 1.17 - pow(c, 1.4);
+  c = 1.17 - pow(max(c, 0.0), 1.4);
   return clamp(pow(abs(c), 8.0), 0.0, 2.0);
 }
 
@@ -215,7 +218,7 @@ vec3 abyss(vec3 b, vec3 rd) {
   }
   // light shafts falling into the well
   float sh = fbm(b.xz * 40.0 + rd.xz * 3.0 + vec2(uTime * 0.05, 0.0));
-  col += uScatter * pow(sh, 3.0) * 0.6 * uShafts * (0.6 + 0.4 * down);
+  col += uScatter * pow(max(sh, 0.0), 3.0) * 0.6 * uShafts * (0.6 + 0.4 * down);
   // bioluminescent motes drifting in the deep
   if (uBio > 0.0) {
     for (int k = 0; k < 3; k++) {
@@ -342,7 +345,7 @@ void main() {
       vec3 q = o + rd * tt;
       vec2 lp = q.xz - normalize(uLampPos.xz - uCenter.xz) * (uLevel - q.y) * 0.8;
       float sh = fbm(lp * 70.0 + vec2(uTime * 0.07, uTime * 0.03));
-      acc += pow(sh, 4.0) * exp(-(tt - tHit) * 6.0);
+      acc += pow(max(sh, 0.0), 4.0) * exp(-(tt - tHit) * 6.0);
     }
     inscatter += uLampCol * uScatter * acc / float(SHAFT_STEPS) * 3.0 * uShafts;
   }
@@ -352,7 +355,7 @@ void main() {
 
   // ---------------- reflection
   vec3 refl = reflect(rd, n);
-  float F = 0.02 + 0.98 * pow(1.0 - max(dot(-rd, n), 0.0), 5.0);
+  float F = 0.02 + 0.98 * pow(1.0 - clamp(dot(-rd, n), 0.0, 1.0), 5.0);
   F = mix(F, 0.6, uMirror * 0.6);
   vec3 rc = mix(room(refl), sky(refl), uSkyMix);
   // the mirror reflects the room for real: sample the scene along the reflected ray
@@ -372,7 +375,7 @@ void main() {
   if (wall) {
     float rib = caustic(vec2(atan(P.z, P.x) * uR, P.y * 0.6) + 0.3, uTime * 0.5) * uCaustics;
     col += uLampCol * uShallow * rib * 0.6;
-    col += uShallow * 0.06 * pow(1.0 - abs(dot(rd, n)), 2.0);
+    col += uShallow * 0.06 * sqf(1.0 - abs(dot(rd, n)));
   }
   // fade the column in while it rises out of the record
   float alpha = smoothstep(0.0, 0.04, uRise);

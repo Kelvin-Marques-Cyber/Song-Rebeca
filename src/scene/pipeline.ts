@@ -22,7 +22,7 @@ void main(){
   c *= 0.25;
   float l = max(c.r, max(c.g, c.b));
   float k = max(l - uThreshold, 0.0) / max(l, 1e-4);
-  gl_FragColor = vec4(min(c * k, vec3(40.0)), 1.0);
+  gl_FragColor = vec4(clamp(c * k, 0.0, 40.0), 1.0);
 }`;
 
 const downFrag = /* glsl */ `
@@ -143,8 +143,13 @@ export class Pipeline {
     this.downScene = fsQuad(this.downMat); this.upScene = fsQuad(this.upMat); this.compScene = fsQuad(this.compMat);
   }
 
+  /** HDR buffers only where the browser can render to them; elsewhere 8-bit, which still shows the scene. */
   get floatType() {
-    return this.renderer.capabilities.isWebGL2 || this.renderer.extensions.has("EXT_color_buffer_half_float") ? THREE.HalfFloatType : THREE.UnsignedByteType;
+    const ext = this.renderer.extensions;
+    const canRender = this.renderer.capabilities.isWebGL2
+      ? ext.has("EXT_color_buffer_float") || ext.has("EXT_color_buffer_half_float")
+      : ext.has("EXT_color_buffer_half_float") && ext.has("OES_texture_half_float");
+    return canRender ? THREE.HalfFloatType : THREE.UnsignedByteType;
   }
 
   setQuality(q: Quality) { this.q = q; this.renderer.shadowMap.enabled = q.shadow > 0; this.resize(this.width, this.height, this.scale, true); }
@@ -158,7 +163,9 @@ export class Pipeline {
     if (this.renderer.getPixelRatio() !== dpr) this.renderer.setPixelRatio(dpr);
     const size = this.renderer.getSize(new THREE.Vector2());
     if (size.x !== w || size.y !== h) this.renderer.setSize(w, h, false);
-    const W = Math.max(2, Math.round(w * dpr * scale)), H = Math.max(2, Math.round(h * dpr * scale));
+    // the memory budget scales the buffers down, never the canvas (it stays at device resolution)
+    const fit = Math.min(1, Math.sqrt(this.q.pixels / Math.max(1, w * dpr * scale * h * dpr * scale)));
+    const W = Math.max(2, Math.round(w * dpr * scale * fit)), H = Math.max(2, Math.round(h * dpr * scale * fit));
     this.rtScene?.dispose(); this.rtMain?.dispose();
     this.bloomRT.forEach((r) => r.dispose()); this.bloomUp.forEach((r) => r.dispose());
     const type = this.floatType;

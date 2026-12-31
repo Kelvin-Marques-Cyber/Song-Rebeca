@@ -9,7 +9,7 @@ import { VinylNoise } from "./audio/vinyl";
 import { Narrator } from "./audio/narrator";
 import type { TrackDetail, TrackInfo } from "./data/types";
 import { Director } from "./director";
-import { detectTier, FrameGovernor, TIERS, type Quality } from "./quality";
+import { detectTier, forDevice, FrameGovernor, TIERS, type Quality } from "./quality";
 import { World } from "./scene/world";
 import { Controls } from "./ui/controls";
 import { h } from "./ui/dom";
@@ -28,9 +28,9 @@ const ui = document.getElementById("ui")!;
 
 function pickQuality(): Quality {
   const forced = params.get("q") ?? localStorage.getItem("em.quality");
-  if (forced && forced in TIERS) return TIERS[forced as keyof typeof TIERS];
+  if (forced && forced in TIERS) return forDevice(TIERS[forced as keyof typeof TIERS]);
   const probe = document.createElement("canvas").getContext("webgl2");
-  return TIERS[detectTier(probe)];
+  return forDevice(TIERS[detectTier(probe)]);
 }
 
 async function getJSON<T>(path: string): Promise<T> {
@@ -150,7 +150,7 @@ async function boot() {
     onNarration: (on) => narrator.setEnabled(on),
     onQuality: (v) => {
       if (v === "auto") localStorage.removeItem("em.quality"); else localStorage.setItem("em.quality", v);
-      world.setQuality(v === "auto" ? TIERS[detectTier(document.createElement("canvas").getContext("webgl2"))] : TIERS[v as keyof typeof TIERS]);
+      world.setQuality(forDevice(v === "auto" ? TIERS[detectTier(document.createElement("canvas").getContext("webgl2"))] : TIERS[v as keyof typeof TIERS]));
       needResize = true;
     },
     onIntro: () => { narrator.stop(); hud.classList.add("is-hidden"); world.setInset(0); intro.start(); player.pause(); },

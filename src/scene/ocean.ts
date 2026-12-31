@@ -42,7 +42,7 @@ export class Ocean {
     const c = (h: string) => new THREE.Color(h);
     this.material = new THREE.ShaderMaterial({
       vertexShader: vert,
-      fragmentShader: frag,
+      fragmentShader: import.meta.env.DEV && /[?&]metalpow\b/.test(location.search) ? metalPow(frag) : frag,
       defines: { WATER_STEPS: q.waterSteps, SHAFT_STEPS: q.shafts },
       depthTest: false, depthWrite: false, transparent: false,
       uniforms: {
@@ -157,4 +157,20 @@ export function seaWaves(px: number, pz: number, time: number, freq: number, cho
     amp *= 0.24; ch += (1 - ch) * 0.2;
   }
   return (h / w) * 2 - 1;
+}
+
+/**
+ * Dev-only check (?metalpow): pow() behaves as on Apple GPUs (NaN for a negative base), and any NaN
+ * that reaches the water's output is painted magenta instead of hidden, so it shows on a desktop.
+ */
+function metalPow(src: string): string {
+  const head = `
+float _mpow(float a, float b) { return a < 0.0 ? intBitsToFloat(0x7fc00000) : pow(a, b); }
+vec2 _mpow(vec2 a, vec2 b) { return vec2(_mpow(a.x, b.x), _mpow(a.y, b.y)); }
+vec3 _mpow(vec3 a, vec3 b) { return vec3(_mpow(a.x, b.x), _mpow(a.y, b.y), _mpow(a.z, b.z)); }
+#define pow(a, b) _mpow(a, b)
+`;
+  const guard = "if (any(isnan(col))) col = base;";
+  if (!src.includes(guard)) throw new Error("metalpow: NaN guard not found in ocean.frag.glsl");
+  return head + src.replace(guard, "if (any(isnan(col))) col = vec3(24.0, 0.0, 24.0);");
 }
