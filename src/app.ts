@@ -16,6 +16,7 @@ import { h } from "./ui/dom";
 import { Intro } from "./ui/intro";
 import { LyricsView } from "./ui/lyrics";
 import { Notice, Settings, StartScreen, VerseReader } from "./ui/panels";
+import { Installer } from "./ui/install";
 import { Strip } from "./ui/strip";
 import { TvScreen } from "./ui/tvscreen";
 import { TvGlass } from "./ui/tvglass";
@@ -143,7 +144,9 @@ async function boot() {
   glass.onOpen = (v) => reader.open(v);
   tvScreen.onVerse = (v) => { glass.show(intro.active ? null : v); if (v && narrator.enabled && !intro.active) void narrator.read(v); };
 
+  const installer = new Installer(ui);
   const settings = new Settings(ui, {
+    install: installer.button("set-btn"),
     narration: narrator.enabled,
     quality: localStorage.getItem("em.quality") ?? "auto",
     total: tracks.length,
@@ -177,7 +180,7 @@ async function boot() {
     if (player.ctx) { vinyl = new VinylNoise(player.ctx); vinyl.level(1, 0.5); }
     intro.start();
     if (params.has("skip")) intro.skip();
-  });
+  }, installer.button("start-install"));
 
   // ---------------------------------------------------------------- keys
   window.addEventListener("keydown", (e) => {

@@ -20,6 +20,7 @@ export default defineConfig({
         short_name: "Entre Mares",
         description: "Uma experiência musical para Rebeca Teles: o vinil que se torna oceano.",
         lang: "pt-BR",
+        id: base,
         start_url: base,
         scope: base,
         display: "fullscreen",
@@ -31,6 +32,7 @@ export default defineConfig({
           { src: "icons/icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "icons/icon-512.png", sizes: "512x512", type: "image/png" },
           { src: "icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+          { src: "icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
         ],
       },
       workbox: {

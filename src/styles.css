@@ -42,6 +42,7 @@ html, body {
 #ui { position: fixed; inset: 0; pointer-events: none; }
 
 button { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
 :focus-visible { outline: 1px solid var(--brass-hi); outline-offset: 3px; border-radius: 2px; }
 
 /* ------------------------------------------------------------------ start */
@@ -452,3 +453,20 @@ dialog[open] { animation: dlg-in 0.5s var(--ease); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001s !important; animation-iteration-count: 1 !important; transition-duration: 0.2s !important; }
 }
+
+/* ---------------------------------------------------------------- install as an app */
+.start-install {
+  margin-top: 22px; padding: 6px 4px; border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: 15px; letter-spacing: 0.04em; color: var(--ink-2);
+  text-decoration: underline 1px rgba(201, 164, 90, 0.45); text-underline-offset: 6px;
+  transition: color 0.3s, text-decoration-color 0.3s;
+}
+.start-install:hover, .start-install:focus-visible { color: var(--ink); text-decoration-color: var(--brass-hi); outline: none; }
+@media (pointer: coarse) { .start-install { min-height: 44px; } }
+.install-sheet .inst-lead { margin: 0 0 14px; color: var(--ink-2); font-style: italic; font-size: 17px; }
+.inst-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.inst-step { display: grid; grid-template-columns: 26px 30px 1fr; align-items: center; gap: 10px; font-size: 18px; line-height: 1.35; }
+.inst-n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 14px; color: var(--brass-hi); border: 1px solid rgba(201, 164, 90, 0.5); }
+.inst-ico { display: grid; place-items: center; color: var(--ink); }
+.set-install:has(> [hidden]) { display: none; }

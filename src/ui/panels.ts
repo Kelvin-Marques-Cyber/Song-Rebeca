@@ -9,13 +9,14 @@ import { h, icon } from "./dom";
 export class StartScreen {
   readonly el: HTMLElement;
   private btn: HTMLButtonElement;
-  constructor(parent: HTMLElement, resume: string | null, onStart: () => void) {
+  constructor(parent: HTMLElement, resume: string | null, onStart: () => void, extra?: HTMLElement) {
     this.btn = h("button", { class: "start-btn", type: "button" }, h("span", { class: "start-ring", "aria-hidden": "true" }), h("span", { class: "start-label" }, "Pôr o disco para tocar")) as HTMLButtonElement;
     this.el = h("div", { class: "start" },
       h("p", { class: "start-kicker" }, "um álbum em 43 canções"),
       h("h1", { class: "start-title" }, "Entre Mares"),
       this.btn,
       h("p", { class: "start-hint" }, resume ? `Continuar em “${resume}”` : "Melhor com fones de ouvido"));
+    if (extra) this.el.append(extra);
     parent.append(this.el);
     this.btn.addEventListener("click", () => { this.el.classList.add("is-out"); window.setTimeout(() => this.el.remove(), 1400); onStart(); }, { once: true });
     window.setTimeout(() => this.btn.focus({ preventScroll: true }), 50);
@@ -65,6 +66,8 @@ export interface SettingsHooks {
   onDownload(progress: (done: number, total: number) => void): Promise<void>;
   cached(): Promise<number>;
   total: number;
+  /** "Instalar como app" (it hides itself when the app is installed or the browser cannot) */
+  install?: HTMLButtonElement;
 }
 
 export class Settings {
@@ -93,6 +96,7 @@ export class Settings {
       h("label", { class: "set-row", for: "set-q" }, h("span", {}, "Qualidade da imagem"), qual),
       h("div", { class: "set-row" }, intro),
       h("div", { class: "set-row set-col" }, this.dlBtn, this.dlState),
+      ...(hk.install ? [h("div", { class: "set-row set-install" }, hk.install)] : []),
       h("div", { class: "set-about" },
         h("p", {}, "Músicas: Kelvin. Dedicado a Rebeca Teles."),
         h("p", {}, `Textos bíblicos: ${BIBLE_LABEL}. Cada passagem foi escolhida para a mensagem da sua canção.`),
